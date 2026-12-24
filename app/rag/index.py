@@ -40,9 +40,10 @@ def chunk_documents(documents: list[Document], max_chars: int = 800) -> list[Chu
             while len(paragraph) - start > max_chars:
                 end = start + max_chars
                 # Prefer a word boundary. A single oversized token still needs a hard cut.
-                cut = paragraph.rfind(" ", start + 1, end + 1)
-                if cut == -1:
-                    cut = end
+                cut = next(
+                    (i for i in range(end, start, -1) if paragraph[i].isspace()),
+                    end,
+                )
                 buffers.append(paragraph[start:cut])
                 start = cut
                 while start < len(paragraph) and paragraph[start].isspace():
