@@ -22,23 +22,34 @@ class Chunk:
 
 
 def chunk_documents(documents: list[Document], max_chars: int = 800) -> list[Chunk]:
+    """Keep paragraphs together where possible and cap every chunk by code point."""
+    if type(max_chars) is not int or max_chars < 1:
+        raise ValueError("max_chars must be a positive integer")
     chunks: list[Chunk] = []
     for document in documents:
         paragraphs = [part.strip() for part in _PARAGRAPHS.split(document.body) if part.strip()]
         buffers: list[str] = []
         current = ""
         for paragraph in paragraphs:
-            if current and len(current) + len(paragraph) + 2 > max_chars:
+            if current and len(current) + 2 + len(paragraph) <= max_chars:
+                current += "\n\n" + paragraph
+                continue
+            if current:
                 buffers.append(current)
-                current = paragraph
-            elif current:
-                current = current + "\n\n" + paragraph
-            else:
-                current = paragraph
+            start = 0
+            while len(paragraph) - start > max_chars:
+                end = start + max_chars
+                # Prefer a word boundary. A single oversized token still needs a hard cut.
+                cut = paragraph.rfind(" ", start + 1, end + 1)
+                if cut == -1:
+                    cut = end
+                buffers.append(paragraph[start:cut])
+                start = cut
+                while start < len(paragraph) and paragraph[start].isspace():
+                    start += 1
+            current = paragraph[start:]
         if current:
             buffers.append(current)
-        if not buffers and document.body.strip():
-            buffers.append(document.body.strip())
         for text in buffers:
             chunks.append(Chunk(doc_id=document.id, title=document.title, text=text))
     return chunks
